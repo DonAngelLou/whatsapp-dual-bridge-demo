@@ -1,0 +1,7 @@
+{
+  "name": "whatsapp-dual-bridge-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only WhatsApp Group Bridge connecting an allowlisted WhatsApp group to both Claude (MCP) and ChatGPT (OpenAPI Action) with strict chat exclusion and disconnect recovery."
+}

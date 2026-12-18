@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Read-Only Group Bridge → Claude (MCP) &amp; ChatGPT (OpenAPI)</title>
+  <style>
+    :root {
+      --bg: #080d17;
+      --panel: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --wa: #25d366;
+      --claude: #d97757;
+      --gpt: #10a37f;
+      --rose: #fb7185;
+      --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 18px 20px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    header h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    header p { margin: 4px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid; }
+    .badge.ro { background: rgba(56,189,248,0.12); color: var(--cyan); border-color: rgba(56,189,248,0.35); }
+    .badge.al { background: rgba(37,211,102,0.12); color: var(--wa); border-color: rgba(37,211,102,0.35); }
+    .badge.dr { background: rgba(251,113,133,0.12); color: var(--rose); border-color: rgba(251,113,133,0.35); }
+
+    .grid { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 16px; }
+    @media (max-width: 1050px) { .grid { grid-template-columns: 1fr; } }
+
+    .col { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; min-height: 540px; }
+    .col-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .col-head h2 { margin: 0; font-size: 0.96rem; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.wa { background: var(--wa); box-shadow: 0 0 10px var(--wa); }
+    .dot.claude { background: var(--claude); box-shadow: 0 0 10px var(--claude); }
+    .dot.gpt { background: var(--gpt); box-shadow: 0 0 10px var(--gpt); }
+    .proto { font-size: 0.68rem; font-family: monospace; color: var(--muted); background: #020617; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--border); }
+
+    .feed { flex: 1; background: #070d19; border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 300px; margin-bottom: 12px; }
+    .wa-msg { background: #13221a; border: 1px solid rgba(37,211,102,0.28); border-radius: 10px; padding: 9px 11px; font-size: 0.84rem; }
+    .wa-msg.new { animation: flashNew 1.4s ease; border-color: var(--wa); }
+    @keyframes flashNew { 0% { background: rgba(37,211,102,0.35); } 100% { background: #13221a; } }
+    .wa-meta { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--wa); font-weight: 700; margin-bottom: 4px; }
+    .wa-ts { color: var(--muted); font-family: monospace; font-weight: 500; }
+
+    .form-box { display: flex; flex-direction: column; gap: 8px; }
+    input, textarea { width: 100%; background: #070d19; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 0.83rem; font-family: inherit; outline: none; }
+    input:focus, textarea:focus { border-color: var(--cyan); }
+    .btn-row { display: flex; gap: 8px; }
+    button { border: none; border-radius: 8px; padding: 9px 12px; font-weight: 700; font-size: 0.8rem; cursor: pointer; transition: opacity .15s; }
+    button:hover { opacity: 0.9; }
+    .btn-wa { background: var(--wa); color: #052e16; flex: 1; }
+    .btn-block { background: rgba(251,113,133,0.16); color: var(--rose); border: 1px solid rgba(251,113,133,0.4); }
+    .btn-claude { background: var(--claude); color: #fff; width: 100%; margin-bottom: 10px; }
+    .btn-gpt { background: var(--gpt); color: #fff; width: 100%; margin-bottom: 10px; }
+
+    .alert-drop { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(136,19,55,0.45); border: 1px solid rgba(251,113,133,0.5); font-size: 0.76rem; color: #fecdd3; }
+    .alert-drop.show { display: block; }
+
+    .answer-box { background: #070d19; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.84rem; line-height: 1.5; min-height: 145px; margin-bottom: 10px; }
+    .highlight-card { background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; padding: 9px 11px; margin-top: 8px; font-size: 0.82rem; }
+    .highlight-card strong { color: #fff; }
+    pre { flex: 1; margin: 0; background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.71rem; color: #94a3b8; overflow: auto; max-height: 220px; }
+
+    .footer-bar { margin-top: 14px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--muted); }
+    .footer-bar code { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>WhatsApp Read-Only Group Bridge → Claude (MCP) &amp; ChatGPT (OpenAPI)</h1>
+        <p>Live Test-Data Demonstration · Single Allowlisted Group · Zero Outbound Write Tools · Exact Sender &amp; Timestamp Retrieval</p>
+      </div>
+      <div class="badges">
+        <span class="badge ro">READ-ONLY (0 Write Tools)</span>
+        <span class="badge al">Allowlist: 120363042918273645@g.us</span>
+        <span class="badge dr" id="droppedBadge">Excluded Chats Dropped: 3</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Column 1: WhatsApp Test Group -->
+      <div class="col">
+        <div class="col-head">
+          <h2><span class="dot wa"></span>WhatsApp Test Group</h2>
+          <span class="proto">Inbound Relay</span>
+        </div>
+        <div style="font-size:0.75rem; color:var(--muted); margin-bottom:8px;">
+          Group: <strong style="color:#fff;">Studio Ops — Client Bookings</strong> (<code>120363042918273645@g.us</code>)
+        </div>
+        <div id="waFeed" class="feed"></div>
+        <div class="form-box">
+          <input id="senderInp" type="text" value="Sarah Lopez (Client)" placeholder="Sender name" />
+          <textarea id="msgInp" rows="2" placeholder="New test message...">Hi team, we confirmed the 4:15 PM portrait session at Pier 57 — please bring the 85mm lens!</textarea>
+          <div class="btn-row">
+            <button id="sendTestBtn" class="btn-wa" onclick="sendTestMessage()">+ Post New Group Message</button>
+            <button id="blockDmBtn" class="btn-block" onclick="testUnrelatedDm()">Test Unrelated DM</button>
+          </div>
+          <div id="dropAlert" class="alert-drop"></div>
+        </div>
+      </div>
+
+      <!-- Column 2: Claude via Real MCP Server -->
+      <div class="col">
+        <div class="col-head">
+          <h2><span class="dot claude"></span>Claude (Read-Only MCP)</h2>
+          <span class="proto">POST /api/mcp</span>
+        </div>
+        <button id="claudeBtn" class="btn-claude" onclick="queryClaudeMcp()">Ask Claude: "Retrieve latest WhatsApp message"</button>
+        <div id="claudeAnswer" class="answer-box" style="color:var(--muted);">
+          Click above to invoke Claude's read-only MCP tool <code>get_recent_group_messages</code> via JSON-RPC 2.0.
+        </div>
+        <pre id="claudeTrace">// MCP JSON-RPC 2.0 tool call &amp; response trace will appear here</pre>
+      </div>
+
+      <!-- Column 3: ChatGPT via Read-Only OpenAPI Action -->
+      <div class="col">
+        <div class="col-head">
+          <h2><span class="dot gpt"></span>ChatGPT (Read-Only Action)</h2>
+          <span class="proto">GET /api/bridge?action=read</span>
+        </div>
+        <button id="gptBtn" class="btn-gpt" onclick="queryChatGpt()">Ask ChatGPT: "Retrieve latest WhatsApp message"</button>
+        <div id="gptAnswer" class="answer-box" style="color:var(--muted);">
+          Click above to invoke ChatGPT's read-only OpenAPI 3.1 Action (<code>GET /api/bridge?action=read</code>).
+        </div>
+        <pre id="gptTrace">// ChatGPT OpenAPI Action response trace will appear here</pre>
+      </div>
+    </div>
+
+    <div class="footer-bar">
+      <div><strong>Disconnect Recovery:</strong> Persistent encrypted auth + exponential backoff + <code>message_id</code> deduplicated catch-up sync</div>
+      <div>Built by <strong>Don Angel Lou Salvatierra</strong> · <a href="/api/bridge?action=openapi" target="_blank" style="color:var(--cyan);">OpenAPI 3.1 Schema</a></div>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+    function fmtTime(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+      } catch { return iso; }
+    }
+
+    async function refreshFeed(highlightId = null) {
+      const r = await fetch('/api/bridge?action=read&limit=10');
+      const d = await r.json();
+      document.getElementById('droppedBadge').textContent = `Excluded Chats Dropped: ${d.droppedExcludedCount}`;
+      const feed = document.getElementById('waFeed');
+      feed.innerHTML = (d.messages || []).map(m => `
+        <div class="wa-msg ${m.message_id === highlightId ? 'new' : ''}">
+          <div class="wa-meta"><span>${esc(m.sender_name)}</span><span class="wa-ts">${esc(fmtTime(m.timestamp_utc))}</span></div>
+          <div>${esc(m.text)}</div>
+        </div>
+      `).join('');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    async function sendTestMessage() {
+      const sender_name = document.getElementById('senderInp').value.trim() || 'Sarah Lopez (Client)';
+      const text = document.getElementById('msgInp').value.trim();
+      if (!text) return;
+      const r = await fetch('/api/bridge?action=ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_jid: '120363042918273645@g.us', sender_name, text, timestamp_utc: new Date().toISOString() })
+      });
+      const d = await r.json();
+      if (d.accepted && d.record) {
+        await refreshFeed(d.record.message_id);
+      }
+    }
+
+    async function testUnrelatedDm() {
+      const r = await fetch('/api/bridge?action=ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_jid: '19175559999@s.whatsapp.net', sender_name: 'Private DM Contact', text: 'Confidential personal DM — must never be stored!' })
+      });
+      const d = await r.json();
+      const box = document.getElementById('dropAlert');
+      box.textContent = `HTTP ${r.status} BLOCKED — ${d.reason}`;
+      box.classList.add('show');
+      document.getElementById('droppedBadge').textContent = `Excluded Chats Dropped: ${d.droppedExcludedCount}`;
+    }
+
+    async function queryClaudeMcp() {
+      const payload = { jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: 'get_recent_group_messages', arguments: { limit: 3 } } };
+      const r = await fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const rpc = await r.json();
+      const data = rpc?.result?.structuredContent;
+      const latest = data?.messages?.[data.messages.length - 1];
+      document.getElementById('claudeAnswer').innerHTML = latest ? `
+        <div style="color:#fff;"><strong>Claude (via Read-Only MCP <code>get_recent_group_messages</code>):</strong></div>
+        <div class="highlight-card">
+          <div><strong>Latest Message:</strong> "${esc(latest.text)}"</div>
+          <div style="margin-top:5px;"><strong>Sender:</strong> ${esc(latest.sender_name)}</div>
+          <div><strong>Timestamp:</strong> ${esc(fmtTime(latest.timestamp_utc))} (<code>${esc(latest.timestamp_utc)}</code>)</div>
+          <div style="margin-top:4px; font-size:0.74rem; color:var(--wa);">✓ Read-Only MCP · 0 Write Tools · Scoped to ${esc(data.allowedGroupJid)}</div>
+        </div>
+      ` : 'No messages found.';
+      document.getElementById('claudeTrace').textContent = JSON.stringify({ request: payload, response: rpc }, null, 2);
+    }
+
+    async function queryChatGpt() {
+      const url = '/api/bridge?action=read&limit=3';
+      const r = await fetch(url);
+      const data = await r.json();
+      const latest = data?.messages?.[data.messages.length - 1];
+      document.getElementById('gptAnswer').innerHTML = latest ? `
+        <div style="color:#fff;"><strong>ChatGPT (via Read-Only OpenAPI Action <code>GET ${url}</code>):</strong></div>
+        <div class="highlight-card">
+          <div><strong>Latest Message:</strong> "${esc(latest.text)}"</div>
+          <div style="margin-top:5px;"><strong>Sender:</strong> ${esc(latest.sender_name)}</div>
+          <div><strong>Timestamp:</strong> ${esc(fmtTime(latest.timestamp_utc))} (<code>${esc(latest.timestamp_utc)}</code>)</div>
+          <div style="margin-top:4px; font-size:0.74rem; color:var(--gpt);">✓ Read-Only GET Action · 0 Write Endpoints · Scoped to ${esc(data.allowedGroupJid)}</div>
+        </div>
+      ` : 'No messages found.';
+      document.getElementById('gptTrace').textContent = JSON.stringify(data, null, 2);
+    }
+
+    refreshFeed();
+  </script>
+</body>
+</html>
